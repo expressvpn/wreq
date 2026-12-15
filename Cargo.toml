@@ -22,7 +22,7 @@ targets = ["x86_64-unknown-linux-gnu"]
 default = ["webpki-roots", "tokio-rt", "http2"]
 
 # Enable HTTP/2 support (default).
-http2 = ["dep:http2", "netty/http2"]
+http2 = ["dep:http2", "netty/http2", "dep:sync_wrapper"]
 
 # Enable tokio as the async runtime (default).
 tokio-rt = ["tokio/rt", "tokio/time", "tokio/net", "tokio/fs"]
@@ -307,6 +307,11 @@ required-features = ["http2"]
 [[test]]
 name = "retry"
 path = "tests/retry.rs"
+
+[[test]]
+name = "https_proxy"
+path = "tests/https_proxy.rs"
+required-features = ["http2"]
 
 [[example]]
 name = "json_dynamic"

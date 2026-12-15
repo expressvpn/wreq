@@ -498,7 +498,18 @@ impl ClientBuilder {
                 DynResolver::new(resolver)
             };
 
-            let connector = ConnectorBuilder::new(config.proxies, resolver)
+            let connector = ConnectorBuilder::new(config.proxies, resolver);
+            #[cfg(feature = "http2")]
+            let connector = {
+                let builder = netty::conn::http2::Builder::new(config.executor.clone())
+                    .timer(config.timer.clone());
+                let builder = match config.http2_options.clone() {
+                    Some(opts) => builder.options(opts),
+                    None => builder,
+                };
+                connector.proxy_http2(builder, config.executor.clone())
+            };
+            let connector = connector
                 .timer(config.timer.clone())
                 .timeout(config.connect_timeout)
                 .tls_info(config.tls_info)

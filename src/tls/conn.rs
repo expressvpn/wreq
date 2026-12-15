@@ -174,11 +174,14 @@ impl TlsConnector {
     fn setup_ssl2(&self, descriptor: ConnectionDescriptor) -> Result<Ssl, BoxError> {
         let mut cfg = self.ssl.configure()?;
 
-        // Use server name indication
-        cfg.set_use_server_name_indication(self.settings.tls_sni);
-
-        // Verify hostname
-        cfg.set_verify_hostname(self.settings.verify_hostname);
+        // A proxy hop always sends SNI and keeps hostname verification whenever peer
+        // verification is enabled: the origin's relaxations are not the proxy's.
+        if descriptor.is_proxy_hop() {
+            cfg.set_verify_hostname(self.settings.verify);
+        } else {
+            cfg.set_use_server_name_indication(self.settings.tls_sni);
+            cfg.set_verify_hostname(self.settings.verify_hostname);
+        }
 
         // Set ALPN protocols. An enforced version narrows the list to the protocol it
         // implies, unless `preserve_alpn` keeps a non-empty configured list.
