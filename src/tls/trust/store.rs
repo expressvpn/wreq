@@ -117,6 +117,24 @@ impl CertStoreBuilder {
         self
     }
 
+    /// Like [`verify_host`](Self::verify_host) for a DNS name, but falls back to the subject
+    /// common name when the certificate carries no DNS SAN, as BoringSSL's default hostname check
+    /// does. For private CAs whose certificates name their server only in the CN; prefer
+    /// `verify_host` for anything a public CA issued.
+    pub fn verify_host_or_subject_cn<H>(mut self, host: H) -> Self
+    where
+        H: AsRef<str>,
+    {
+        if let Ok(ref mut builder) = self.builder {
+            let param = builder.verify_param_mut();
+            param.set_hostflags(X509CheckFlags::NO_PARTIAL_WILDCARDS);
+            if let Err(err) = param.set_host(host.as_ref()) {
+                self.builder = Err(Error::tls(err));
+            }
+        }
+        self
+    }
+
     /// Requires peer certificates to be issued for `host`, a DNS name or IP address.
     ///
     /// The check runs during chain verification and does not depend on the request URI, so a

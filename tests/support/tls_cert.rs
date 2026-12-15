@@ -12,11 +12,21 @@ use btls::{
 
 /// Generates a self-signed test certificate covering a DNS name and an IP address.
 pub fn self_signed(dns_name: &str, ip: IpAddr) -> (X509, PKey<Private>) {
+    build("wreq test", Some((dns_name, ip)))
+}
+
+/// A self-signed certificate naming its server only in the subject CN, with no SAN.
+#[allow(dead_code)]
+pub fn subject_cn_only(common_name: &str) -> (X509, PKey<Private>) {
+    build(common_name, None)
+}
+
+fn build(common_name: &str, san: Option<(&str, IpAddr)>) -> (X509, PKey<Private>) {
     let group = EcGroup::from_curve_name(Nid::X9_62_PRIME256V1).unwrap();
     let key = PKey::from_ec_key(EcKey::generate(&group).unwrap()).unwrap();
 
     let mut name = X509NameBuilder::new().unwrap();
-    name.append_entry_by_nid(Nid::COMMONNAME, "wreq test")
+    name.append_entry_by_nid(Nid::COMMONNAME, common_name)
         .unwrap();
     let name = name.build();
 
@@ -34,12 +44,14 @@ pub fn self_signed(dns_name: &str, ip: IpAddr) -> (X509, PKey<Private>) {
     builder
         .set_not_after(&Asn1Time::days_from_now(1).unwrap())
         .unwrap();
-    let san = SubjectAlternativeName::new()
-        .dns(dns_name)
-        .ip(&ip.to_string())
-        .build(&builder.x509v3_context(None, None))
-        .unwrap();
-    builder.append_extension(&san).unwrap();
+    if let Some((dns_name, ip)) = san {
+        let san = SubjectAlternativeName::new()
+            .dns(dns_name)
+            .ip(&ip.to_string())
+            .build(&builder.x509v3_context(None, None))
+            .unwrap();
+        builder.append_extension(&san).unwrap();
+    }
     builder.sign(&key, MessageDigest::sha256()).unwrap();
 
     (builder.build(), key)

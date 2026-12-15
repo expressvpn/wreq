@@ -68,6 +68,42 @@ async fn verify_host_overrides_uri_host() {
     assert!(get("other.test").await.is_err());
 }
 
+#[tokio::test]
+async fn verify_host_or_subject_cn_accepts_a_cn_only_certificate() {
+    let (cert, key) = tls_cert::subject_cn_only("Server-11779-2a");
+    let der = cert.to_der().unwrap();
+    let url = format!("https://{}/", serve(&cert, &key).await);
+
+    let get =
+        |pin: fn(wreq::tls::trust::CertStoreBuilder) -> wreq::tls::trust::CertStoreBuilder| {
+            let store = pin(CertStore::builder().add_der_cert(&der))
+                .build()
+                .unwrap();
+            let client = Client::builder()
+                .tls_cert_store(store)
+                .tls_verify_hostname(false)
+                .no_proxy()
+                .build()
+                .unwrap();
+            client.get(&url).send()
+        };
+
+    assert!(
+        get(|b| b.verify_host_or_subject_cn("Server-11779-2a"))
+            .await
+            .unwrap()
+            .status()
+            .is_success()
+    );
+    assert!(
+        get(|b| b.verify_host_or_subject_cn("Server-1-other"))
+            .await
+            .is_err()
+    );
+    // Upstream's `verify_host` never reads the CN, so the same certificate fails there.
+    assert!(get(|b| b.verify_host("Server-11779-2a")).await.is_err());
+}
+
 async fn send(builder: wreq::ClientBuilder, url: &str) -> wreq::Result<wreq::Response> {
     builder.no_proxy().build().unwrap().get(url).send().await
 }
